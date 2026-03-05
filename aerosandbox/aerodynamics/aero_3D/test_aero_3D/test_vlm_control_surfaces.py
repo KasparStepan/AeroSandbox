@@ -201,3 +201,54 @@ if __name__ == "__main__":
     test_aileron_creates_rolling_moment()
     test_geometry_mesh_with_deflection()
     print("\n✅ All control surface tests passed!")
+
+    # --- Visual display of control surfaces ---
+    print("\n=== Displaying geometry with control surfaces ===")
+    import matplotlib.pyplot as plt
+    from mpl_toolkits.mplot3d.art3d import Poly3DCollection
+
+    airplane = make_airplane(elevator_deflection=20, aileron_deflection=15)
+    airplane.draw()
+
+    fig = plt.figure(figsize=(14, 6))
+
+    # Left subplot: undeflected
+    ax1 = fig.add_subplot(121, projection='3d')
+    ax1.set_title("Without Deflection")
+    for wing in airplane.wings:
+        points, faces = wing.mesh_thin_surface(
+            method="quad", chordwise_resolution=12,
+            include_control_surface_deflections=False,
+        )
+        polys = points[faces]
+        ax1.add_collection3d(Poly3DCollection(
+            polys, facecolors='lightblue', edgecolors='k', linewidths=0.3, alpha=0.8
+        ))
+    ax1.set_xlim(-0.5, 2.5)
+    ax1.set_ylim(-2.5, 2.5)
+    ax1.set_zlim(-1, 1)
+    ax1.set_xlabel("X")
+    ax1.set_ylabel("Y")
+    ax1.set_zlabel("Z")
+
+    # Right subplot: deflected
+    ax2 = fig.add_subplot(122, projection='3d')
+    ax2.set_title("With Deflection (Elev=20°, Ail=15°)")
+    for wing in airplane.wings:
+        points, faces = wing.mesh_thin_surface(
+            method="quad", chordwise_resolution=12,
+            include_control_surface_deflections=True,
+        )
+        polys = points[faces]
+        ax2.add_collection3d(Poly3DCollection(
+            polys, facecolors='lightyellow', edgecolors='k', linewidths=0.3, alpha=0.8
+        ))
+    ax2.set_xlim(-0.5, 2.5)
+    ax2.set_ylim(-2.5, 2.5)
+    ax2.set_zlim(-1, 1)
+    ax2.set_xlabel("X")
+    ax2.set_ylabel("Y")
+    ax2.set_zlabel("Z")
+
+    plt.tight_layout()
+    plt.show()
