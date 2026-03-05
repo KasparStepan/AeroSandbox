@@ -43,7 +43,7 @@ class VortexLatticeMethod(ExplicitAnalysis):
         self,
         airplane: Airplane,
         op_point: OperatingPoint,
-        xyz_ref: List[float] = None,
+        xyz_ref: list[float] = None,
         run_symmetric_if_possible: bool = False,
         verbose: bool = False,
         spanwise_resolution: int = 10,
@@ -105,7 +105,7 @@ class VortexLatticeMethod(ExplicitAnalysis):
             + "\n)"
         )
 
-    def run(self) -> Dict[str, Any]:
+    def run(self) -> dict[str, Any]:
         """
         Computes the aerodynamic forces.
 
@@ -156,10 +156,105 @@ class VortexLatticeMethod(ExplicitAnalysis):
                 chordwise_spacing_function=self.chordwise_spacing_function,
                 add_camber=True,
             )
-            front_left_vertices.append(points[faces[:, 0], :])
-            back_left_vertices.append(points[faces[:, 1], :])
-            back_right_vertices.append(points[faces[:, 2], :])
-            front_right_vertices.append(points[faces[:, 3], :])
+
+            # Extract panel vertex arrays
+            wing_flv = points[faces[:, 0], :]
+            wing_blv = points[faces[:, 1], :]
+            wing_brv = points[faces[:, 2], :]
+            wing_frv = points[faces[:, 3], :]
+
+            # Collect control surfaces per spanwise section
+            n_sections = len(wing.xsecs) - 1
+            wing_control_surfaces = []
+            for xsec_a in wing.xsecs[:-1]:
+                wing_control_surfaces.append(xsec_a.control_surfaces)
+
+            # Build the full list: right side, then left (if symmetric)
+            all_section_control_surfaces = list(wing_control_surfaces)
+            if wing.symmetric:
+                def mirror_cs(surf):
+                    if surf.symmetric:
+                        return surf
+                    else:
+                        import copy
+                        surf = copy.copy(surf)
+                        surf.deflection *= -1
+                        return surf
+
+                sym_control_surfaces = [
+                    [mirror_cs(s) for s in surfs]
+                    for surfs in wing_control_surfaces
+                ]
+                all_section_control_surfaces.extend(sym_control_surfaces)
+
+            # Total number of spanwise sections (including symmetric)
+            n_total_sections = len(all_section_control_surfaces)
+
+            # Compute the x_nondim breakpoints used for chordwise meshing
+            x_nondim_nodes = self.chordwise_spacing_function(
+                0, 1, self.chordwise_resolution + 1
+            )
+            # Midpoint of each chordwise panel gives its x_nondim position
+            x_nondim_panel_midpoints = (x_nondim_nodes[:-1] + x_nondim_nodes[1:]) / 2
+
+            # Apply control surface deflections
+            for section_idx in range(n_total_sections):
+                surfs = all_section_control_surfaces[section_idx]
+                if not surfs:
+                    continue
+
+                for surf in surfs:
+                    if surf.deflection == 0:
+                        continue
+
+                    hinge_x = surf.hinge_point
+                    deflection_rad = np.radians(surf.deflection)
+
+                    # Find which chordwise panels are behind the hinge
+                    for j in range(self.chordwise_resolution):
+                        panel_idx = section_idx * self.chordwise_resolution + j
+                        panel_x_mid = x_nondim_panel_midpoints[j]
+
+                        if surf.trailing_edge:
+                            is_on_surface = panel_x_mid >= hinge_x
+                        else:
+                            is_on_surface = panel_x_mid <= hinge_x
+
+                        if not is_on_surface:
+                            continue
+
+                        # Get the hinge axis: spanwise direction at this panel
+                        # (left-to-right direction of the panel)
+                        panel_left = (wing_flv[panel_idx] + wing_blv[panel_idx]) / 2
+                        panel_right = (wing_frv[panel_idx] + wing_brv[panel_idx]) / 2
+                        hinge_axis = panel_right - panel_left
+                        hinge_axis_norm = np.linalg.norm(hinge_axis)
+                        if hinge_axis_norm < 1e-10:
+                            continue
+                        hinge_axis = hinge_axis / hinge_axis_norm
+
+                        # Compute the hinge point location on the panel
+                        # For a trailing edge surface, hinge is at x_nondim = hinge_x
+                        # We use the front edge of this panel as the rotation pivot
+                        hinge_point_left = wing_flv[panel_idx]
+                        hinge_point_right = wing_frv[panel_idx]
+                        hinge_center = (hinge_point_left + hinge_point_right) / 2
+
+                        # Rotation matrix about hinge axis
+                        rot = np.rotation_matrix_3D(
+                            angle=deflection_rad,
+                            axis=hinge_axis,
+                        )
+
+                        # Rotate all four vertices about the hinge center
+                        for vtx_array in [wing_flv, wing_blv, wing_brv, wing_frv]:
+                            v = vtx_array[panel_idx] - hinge_center
+                            vtx_array[panel_idx] = hinge_center + rot @ v
+
+            front_left_vertices.append(wing_flv)
+            back_left_vertices.append(wing_blv)
+            back_right_vertices.append(wing_brv)
+            front_right_vertices.append(wing_frv)
             is_trailing_edge.append(
                 (np.arange(len(faces)) + 1) % self.chordwise_resolution == 0
             )
@@ -674,7 +769,7 @@ class VortexLatticeMethod(ExplicitAnalysis):
         cmap: str = None,
         colorbar_label: str = None,
         show: bool = True,
-        show_kwargs: Dict = None,
+        show_kwargs: dict = None,
         draw_streamlines=True,
         recalculate_streamlines=False,
         backend: str = "pyvista",

@@ -981,6 +981,7 @@ class Wing(AeroSandboxObject):
             [float, float, float], np.ndarray
         ] = np.cosspace,
         add_camber: bool = True,
+        include_control_surface_deflections: bool = False,
     ) -> tuple[np.ndarray, np.ndarray]:
         """
         Meshes the mean camber line of the wing as a thin-sheet body.
@@ -1026,6 +1027,10 @@ class Wing(AeroSandboxObject):
             add_camber: Controls whether to mesh the thin surface with camber (i.e., mean camber line), or to just
             mesh the flat planform. [bool]
 
+            include_control_surface_deflections: Controls whether control surface deflections should be applied to
+            the mesh geometry. When True, mesh vertices behind each section's control surface hinge line are rotated
+            by the deflection angle. This makes deflected surfaces visible in draw() calls. [bool]
+
         Returns: Standard unstructured mesh format: A tuple of `points` and `faces`, where:
 
             * `points` is a `n x 3` array of points, where `n` is the number of points in the mesh.
@@ -1053,6 +1058,119 @@ class Wing(AeroSandboxObject):
 
         points = np.concatenate(spanwise_strips)
 
+        # Apply control surface deflections to the mesh points
+        if include_control_surface_deflections:
+            points = np.array(points, dtype=float).copy()  # Make a mutable copy
+            num_i = np.length(spanwise_strips[0])  # number of spanwise points (= len(xsecs))
+
+            for section_idx in range(len(self.xsecs) - 1):
+                surfs = self.xsecs[section_idx].control_surfaces
+                if not surfs:
+                    continue
+
+                for surf in surfs:
+                    if surf.deflection == 0:
+                        continue
+
+                    hinge_x = surf.hinge_point
+                    deflection_rad = np.radians(surf.deflection)
+
+                    # For each chordwise node behind the hinge, rotate it
+                    for j, x_n in enumerate(x_nondim):
+                        if surf.trailing_edge:
+                            is_behind_hinge = x_n >= hinge_x
+                        else:
+                            is_behind_hinge = x_n <= hinge_x
+
+                        if not is_behind_hinge:
+                            continue
+
+                        # The two points at this chordwise station for this section
+                        # (inner = section_idx, outer = section_idx + 1)
+                        for spanwise_pt_idx in [section_idx, section_idx + 1]:
+                            pt_idx = spanwise_pt_idx + j * num_i
+
+                            # Find the hinge point at this spanwise location
+                            # by interpolating where x_nondim == hinge_x
+                            le_point = points[spanwise_pt_idx + 0 * num_i]  # x_nondim=0
+                            te_point = points[spanwise_pt_idx + (len(x_nondim) - 1) * num_i]  # x_nondim=1
+                            chord_vec = te_point - le_point
+                            hinge_pt = le_point + hinge_x * chord_vec
+
+                            # Hinge axis is spanwise
+                            if section_idx + 1 < num_i:
+                                hinge_axis = (
+                                    self.xsecs[section_idx + 1].xyz_le
+                                    - self.xsecs[section_idx].xyz_le
+                                )
+                            else:
+                                hinge_axis = np.array([0, 1, 0])
+                            hinge_axis_yz = np.array([0, hinge_axis[1], hinge_axis[2]])
+                            hinge_norm = np.linalg.norm(hinge_axis_yz)
+                            if hinge_norm < 1e-10:
+                                hinge_axis_yz = np.array([0, 1, 0])
+                            else:
+                                hinge_axis_yz = hinge_axis_yz / hinge_norm
+
+                            rot = np.rotation_matrix_3D(
+                                angle=deflection_rad,
+                                axis=hinge_axis_yz,
+                            )
+                            v = points[pt_idx] - hinge_pt
+                            points[pt_idx] = hinge_pt + rot @ v
+
+            # Apply to symmetric side with mirrored deflections
+            if self.symmetric:
+                # Rebuild the mirrored points with control surface deflections
+                right_side_points = points[:len(spanwise_strips[0]) * len(x_nondim)]
+                left_side_points = np.multiply(right_side_points, np.array([[1, -1, 1]])).copy()
+
+                num_i = np.length(spanwise_strips[0])
+
+                for section_idx in range(len(self.xsecs) - 1):
+                    surfs = self.xsecs[section_idx].control_surfaces
+                    if not surfs:
+                        continue
+
+                    for surf in surfs:
+                        effective_deflection = surf.deflection
+                        if not surf.symmetric:
+                            effective_deflection = -surf.deflection
+
+                        if effective_deflection == 0:
+                            continue
+
+                        hinge_x = surf.hinge_point
+                        deflection_rad = np.radians(effective_deflection)
+
+                        for j, x_n in enumerate(x_nondim):
+                            if surf.trailing_edge:
+                                is_behind_hinge = x_n >= hinge_x
+                            else:
+                                is_behind_hinge = x_n <= hinge_x
+
+                            if not is_behind_hinge:
+                                continue
+
+                            for spanwise_pt_idx in [section_idx, section_idx + 1]:
+                                pt_idx = spanwise_pt_idx + j * num_i
+
+                                le_point = left_side_points[spanwise_pt_idx + 0 * num_i]
+                                te_point = left_side_points[spanwise_pt_idx + (len(x_nondim) - 1) * num_i]
+                                chord_vec = te_point - le_point
+                                hinge_pt = le_point + hinge_x * chord_vec
+
+                                hinge_axis = np.array([0, -1, 0])  # Mirrored spanwise direction
+
+                                rot = np.rotation_matrix_3D(
+                                    angle=deflection_rad,
+                                    axis=hinge_axis,
+                                )
+                                v = left_side_points[pt_idx] - hinge_pt
+                                left_side_points[pt_idx] = hinge_pt + rot @ v
+
+                points = np.concatenate([right_side_points, left_side_points])
+
         faces = []
 
         num_i = np.length(spanwise_strips[0])  # spanwise
@@ -1079,11 +1197,14 @@ class Wing(AeroSandboxObject):
                 )
 
         if self.symmetric:
-            index_offset = np.length(points)
+            if include_control_surface_deflections:
+                index_offset = len(spanwise_strips[0]) * len(x_nondim)
+            else:
+                index_offset = np.length(points)
 
-            points = np.concatenate(
-                [points, np.multiply(points, np.array([[1, -1, 1]]))]
-            )
+                points = np.concatenate(
+                    [points, np.multiply(points, np.array([[1, -1, 1]]))]
+                )
 
             def index_of(iloc, jloc):
                 return index_offset + iloc + jloc * num_i
