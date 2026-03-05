@@ -48,7 +48,7 @@ class LiftingLine(ExplicitAnalysis):
         self,
         airplane: Airplane,
         op_point: OperatingPoint,
-        xyz_ref: List[float] = None,
+        xyz_ref: list[float] = None,
         model_size: str = "medium",
         run_symmetric_if_possible: bool = False,
         verbose: bool = False,
@@ -132,11 +132,11 @@ class LiftingLine(ExplicitAnalysis):
         c_ref: float  # Reference chord [m]
         b_ref: float  # Reference span [m]
         op_point: OperatingPoint
-        F_g: List[
-            Union[float, np.ndarray]
+        F_g: list[
+            float | np.ndarray
         ]  # An [x, y, z] list of forces in geometry axes [N]
-        M_g: List[
-            Union[float, np.ndarray]
+        M_g: list[
+            float | np.ndarray
         ]  # An [x, y, z] list of moments about geometry axes [Nm]
 
         def __repr__(self):
@@ -159,7 +159,7 @@ class LiftingLine(ExplicitAnalysis):
             )
 
         @property
-        def F_b(self) -> List[Union[float, np.ndarray]]:
+        def F_b(self) -> list[float | np.ndarray]:
             """
             An [x, y, z] list of forces in body axes [N]
             """
@@ -168,7 +168,7 @@ class LiftingLine(ExplicitAnalysis):
             )
 
         @property
-        def F_w(self) -> List[Union[float, np.ndarray]]:
+        def F_w(self) -> list[float | np.ndarray]:
             """
             An [x, y, z] list of forces in wind axes [N]
             """
@@ -177,7 +177,7 @@ class LiftingLine(ExplicitAnalysis):
             )
 
         @property
-        def M_b(self) -> List[Union[float, np.ndarray]]:
+        def M_b(self) -> list[float | np.ndarray]:
             """
             An [x, y, z] list of moments about body axes [Nm]
             """
@@ -186,7 +186,7 @@ class LiftingLine(ExplicitAnalysis):
             )
 
         @property
-        def M_w(self) -> List[Union[float, np.ndarray]]:
+        def M_w(self) -> list[float | np.ndarray]:
             """
             An [x, y, z] list of moments about wind axes [Nm]
             """
@@ -195,48 +195,48 @@ class LiftingLine(ExplicitAnalysis):
             )
 
         @property
-        def L(self) -> Union[float, np.ndarray]:
+        def L(self) -> float | np.ndarray:
             """
             The lift force [N]. Definitionally, this is in wind axes.
             """
             return -self.F_w[2]
 
         @property
-        def Y(self) -> Union[float, np.ndarray]:
+        def Y(self) -> float | np.ndarray:
             """
             The side force [N]. Definitionally, this is in wind axes.
             """
             return self.F_w[1]
 
         @property
-        def D(self) -> Union[float, np.ndarray]:
+        def D(self) -> float | np.ndarray:
             """
             The drag force [N]. Definitionally, this is in wind axes.
             """
             return -self.F_w[0]
 
         @property
-        def l_b(self) -> Union[float, np.ndarray]:
+        def l_b(self) -> float | np.ndarray:
             """
             The rolling moment [Nm] in body axes. Positive is roll-right.
             """
             return self.M_b[0]
 
         @property
-        def m_b(self) -> Union[float, np.ndarray]:
+        def m_b(self) -> float | np.ndarray:
             """
             The pitching moment [Nm] in body axes. Positive is nose-up.
             """
             return self.M_b[1]
 
         @property
-        def n_b(self) -> Union[float, np.ndarray]:
+        def n_b(self) -> float | np.ndarray:
             """
             The yawing moment [Nm] in body axes. Positive is nose-right.
             """
             return self.M_b[2]
 
-    def run(self) -> Dict:
+    def run(self) -> dict:
         """
         Computes the aerodynamic forces.
 
@@ -356,7 +356,7 @@ class LiftingLine(ExplicitAnalysis):
         p=True,
         q=True,
         r=True,
-    ) -> Dict[str, Union[Union[float, np.ndarray], List[Union[float, np.ndarray]]]]:
+    ) -> dict[str, float | np.ndarray | list[float | np.ndarray]]:
         """
         Computes the aerodynamic forces and moments on the airplane, and the stability derivatives.
 
@@ -418,7 +418,7 @@ class LiftingLine(ExplicitAnalysis):
                 floats or arrays, again depending on whether the OperatingPoint object is vectorized or not.
 
         """
-        do_analysis: Dict[str, bool] = {
+        do_analysis: dict[str, bool] = {
             "alpha": alpha,
             "beta": beta,
             "p": p,
@@ -426,21 +426,21 @@ class LiftingLine(ExplicitAnalysis):
             "r": r,
         }
 
-        abbreviations: Dict[str, str] = {
+        abbreviations: dict[str, str] = {
             "alpha": "a",
             "beta": "b",
             "p": "p",
             "q": "q",
             "r": "r",
         }
-        finite_difference_amounts: Dict[str, float] = {
+        finite_difference_amounts: dict[str, float] = {
             "alpha": 0.001,
             "beta": 0.001,
             "p": 0.001 * (2 * self.op_point.velocity) / self.airplane.b_ref,
             "q": 0.001 * (2 * self.op_point.velocity) / self.airplane.c_ref,
             "r": 0.001 * (2 * self.op_point.velocity) / self.airplane.b_ref,
         }
-        scaling_factors: Dict[str, float] = {
+        scaling_factors: dict[str, float] = {
             "alpha": np.degrees(1),
             "beta": np.degrees(1),
             "p": (2 * self.op_point.velocity) / self.airplane.b_ref,
@@ -538,8 +538,8 @@ class LiftingLine(ExplicitAnalysis):
         back_left_vertices = []
         back_right_vertices = []
         front_right_vertices = []
-        airfoils: List[Airfoil] = []
-        control_surfaces: List[List[ControlSurface]] = []
+        airfoils: list[Airfoil] = []
+        control_surfaces: list[list[ControlSurface]] = []
 
         for wing in self.airplane.wings:  # subdivide the wing in more spanwise sections
             if self.spanwise_resolution > 1:
@@ -625,8 +625,8 @@ class LiftingLine(ExplicitAnalysis):
         self.back_left_vertices = back_left_vertices
         self.back_right_vertices = back_right_vertices
         self.front_right_vertices = front_right_vertices
-        self.airfoils: List[Airfoil] = airfoils
-        self.control_surfaces: List[List[ControlSurface]] = control_surfaces
+        self.airfoils: list[Airfoil] = airfoils
+        self.control_surfaces: list[list[ControlSurface]] = control_surfaces
         self.normal_directions = normal_directions
         self.areas = areas
         self.left_vortex_vertices = left_vortex_vertices
@@ -967,66 +967,121 @@ class LiftingLine(ExplicitAnalysis):
 
         V = V_induced + freestream_velocities
 
-        # if self.airplane.fuselages:
-        #     V_induced_fuselage = self.calculate_fuselage_influences(
-        #         points=points
-        #     )
-        #     V = V + V_induced_fuselage
+        if self.airplane.fuselages:
+            V_induced_fuselage = self.calculate_fuselage_influences(
+                points=points
+            )
+            V = V + V_induced_fuselage
 
         return V
 
     def calculate_fuselage_influences(self, points: np.ndarray) -> np.ndarray:
-        this_fuse_centerline_points = []  # fuselage sections centres
-        this_fuse_radii = []
+        """
+        Computes the velocity induced by fuselage singularity elements at given field points.
 
-        for fuse in self.airplane.fuselages:  # iterating through the airplane fuselages
-            for xsec_num in range(
-                len(fuse.xsecs)
-            ):  # iterating through the current fuselage sections
-                this_fuse_xsec = fuse.xsecs[xsec_num]
-                this_fuse_centerline_points.append(this_fuse_xsec.xyz_c)
-                this_fuse_radii.append(this_fuse_xsec.width / 2)
+        Models fuselage effects using two types of singularities:
 
-        this_fuse_centerline_points = np.stack(this_fuse_centerline_points, axis=0)
-        this_fuse_centerline_points = (
-            this_fuse_centerline_points[1:, :] + this_fuse_centerline_points[:-1, :]
-        ) / 2
-        this_fuse_radii = np.array(this_fuse_radii)
+            * Line sources: Capture the volumetric displacement effect (thickness). Source strength
+              is proportional to the rate of change of cross-sectional area: sigma = V_inf * dA/dx.
 
-        areas = np.pi * this_fuse_radii**2
-        freestream_x_component = (
-            self.op_point.compute_freestream_velocity_geometry_axes()[0]
-        )  # TODO add in rotation corrections, add in doublets for alpha
-        sigmas = freestream_x_component * np.diff(areas)
+            * Line doublets: Capture the crossflow / angle-of-attack effect (critical for stability).
+              Doublet strength is proportional to the cross-sectional area and crossflow velocity:
+              mu = V_crossflow * A / pi (from Munk's slender body theory).
 
-        u_induced_fuse, v_induced_fuse, w_induced_fuse = (
-            calculate_induced_velocity_point_source(
-                x_field=tall(points[:, 0]),
-                y_field=tall(points[:, 1]),
-                z_field=tall(points[:, 2]),
-                x_source=wide(this_fuse_centerline_points[:, 0]),
-                y_source=wide(this_fuse_centerline_points[:, 1]),
-                z_source=wide(this_fuse_centerline_points[:, 2]),
-                sigma=wide(sigmas),
-                viscous_radius=0.0001,
-            )
+        Args:
+            points: An Nx3 array of field points at which to evaluate the induced velocity.
+
+        Returns: An Nx3 array of induced velocities at the field points.
+        """
+        from aerosandbox.aerodynamics.aero_3D.singularities.line_source import (
+            calculate_induced_velocity_line_source,
+        )
+        from aerosandbox.aerodynamics.aero_3D.singularities.line_doublet import (
+            calculate_induced_velocity_line_doublet,
         )
 
-        # # Compressibility
-        # dy *= self.beta
-        # dz *= self.beta
+        # Initialize accumulators
+        total_u = np.zeros(points.shape[0])
+        total_v = np.zeros(points.shape[0])
+        total_w = np.zeros(points.shape[0])
 
-        # For now, we're just putting a point source at the middle... # TODO make an actual line source
-        # source_x = (dx[:, 1:] + dx[:, :-1]) / 2
-        # source_y = (dy[:, 1:] + dy[:, :-1]) / 2
-        # source_z = (dz[:, 1:] + dz[:, :-1]) / 2
+        # Get freestream velocity components in geometry axes
+        V_freestream = self.op_point.compute_freestream_velocity_geometry_axes()
+        V_x = V_freestream[0]  # Axial component
+        V_y = V_freestream[1]  # Lateral crossflow component
+        V_z = V_freestream[2]  # Vertical crossflow component
 
-        fuselage_influences_x = np.sum(u_induced_fuse, axis=1)
-        fuselage_influences_y = np.sum(v_induced_fuse, axis=1)
-        fuselage_influences_z = np.sum(w_induced_fuse, axis=1)
+        for fuse in self.airplane.fuselages:
+            n_xsecs = len(fuse.xsecs)
+
+            # Collect cross-section data
+            xsec_xyz = np.stack([xsec.xyz_c for xsec in fuse.xsecs], axis=0)
+            xsec_areas = np.array([xsec.xsec_area() for xsec in fuse.xsecs])
+
+            # For each segment between adjacent cross-sections
+            for i in range(n_xsecs - 1):
+                # Segment endpoints
+                x_a, y_a, z_a = xsec_xyz[i, 0], xsec_xyz[i, 1], xsec_xyz[i, 2]
+                x_b, y_b, z_b = xsec_xyz[i + 1, 0], xsec_xyz[i + 1, 1], xsec_xyz[i + 1, 2]
+
+                # --- Line source: volumetric displacement ---
+                # Source strength per unit length: sigma = V_axial * dA/dl
+                # where dl is the segment length
+                segment_dx = x_b - x_a
+                segment_dy = y_b - y_a
+                segment_dz = z_b - z_a
+                segment_length = (segment_dx ** 2 + segment_dy ** 2 + segment_dz ** 2) ** 0.5
+
+                dA = xsec_areas[i + 1] - xsec_areas[i]
+
+                # Freestream component along the segment direction
+                if segment_length > 1e-10:
+                    e_seg = np.array([segment_dx, segment_dy, segment_dz]) / segment_length
+                    V_axial = V_x * e_seg[0] + V_y * e_seg[1] + V_z * e_seg[2]
+                else:
+                    V_axial = V_x
+
+                sigma = V_axial * dA / (segment_length + 1e-100)
+
+                u_src, v_src, w_src = calculate_induced_velocity_line_source(
+                    x_field=points[:, 0],
+                    y_field=points[:, 1],
+                    z_field=points[:, 2],
+                    x_a=x_a, y_a=y_a, z_a=z_a,
+                    x_b=x_b, y_b=y_b, z_b=z_b,
+                    sigma=sigma,
+                    viscous_radius=1e-4,
+                )
+
+                total_u = total_u + u_src
+                total_v = total_v + v_src
+                total_w = total_w + w_src
+
+                # --- Line doublet: crossflow / angle-of-attack effect ---
+                # Doublet strength: mu = V_crossflow * A_avg / pi
+                # (Munk's slender body theory for bodies of revolution)
+                A_avg = (xsec_areas[i] + xsec_areas[i + 1]) / 2
+
+                mu_y = V_y * A_avg / np.pi
+                mu_z = V_z * A_avg / np.pi
+
+                u_dbl, v_dbl, w_dbl = calculate_induced_velocity_line_doublet(
+                    x_field=points[:, 0],
+                    y_field=points[:, 1],
+                    z_field=points[:, 2],
+                    x_a=x_a, y_a=y_a, z_a=z_a,
+                    x_b=x_b, y_b=y_b, z_b=z_b,
+                    mu_y=mu_y,
+                    mu_z=mu_z,
+                    viscous_radius=1e-4,
+                )
+
+                total_u = total_u + u_dbl
+                total_v = total_v + v_dbl
+                total_w = total_w + w_dbl
 
         fuselage_influences = np.stack(
-            [fuselage_influences_x, fuselage_influences_y, fuselage_influences_z],
+            [total_u, total_v, total_w],
             axis=1,
         )
 
@@ -1106,7 +1161,7 @@ class LiftingLine(ExplicitAnalysis):
         cmap: str = None,
         colorbar_label: str = None,
         show: bool = True,
-        show_kwargs: Dict = None,
+        show_kwargs: dict = None,
         draw_streamlines=True,
         recalculate_streamlines=False,
         backend: str = "pyvista",
